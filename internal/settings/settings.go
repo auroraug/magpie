@@ -3115,6 +3115,7 @@ func saveOwn(s Settings, recording, reads bool) error {
 		return fmt.Errorf("text size must be one of %v percent, not %d", TextSizes, s.TextSize)
 	}
 	s.OTel.Endpoint = strings.TrimRight(strings.TrimSpace(s.OTel.Endpoint), "/")
+	s.OTel.Encoding = strings.ToLower(strings.TrimSpace(s.OTel.Encoding))
 	if err := s.OTel.Check(); err != nil {
 		return err
 	}

@@ -28,6 +28,10 @@ type OTel struct {
 	// export, so a long prompt or reply reaches the trace whole. Only
 	// meaningful with Bodies on
 	BodiesWhole bool `json:"bodiesWhole,omitempty"`
+	// Encoding is the OTLP/HTTP wire format: "" or "json" (default), or
+	// "protobuf" for collectors such as Arize Phoenix that require
+	// application/x-protobuf.
+	Encoding string `json:"encoding,omitempty"`
 }
 
 var otelHeaderName = lazyre.New("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
@@ -41,6 +45,9 @@ func (o OTel) Check() error {
 		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 			return fmt.Errorf("OTLP endpoint must be an http or https base URL without credentials, query or fragment")
 		}
+	}
+	if o.Encoding != "" && o.Encoding != "json" && o.Encoding != "protobuf" {
+		return fmt.Errorf("OTLP encoding must be json or protobuf")
 	}
 	for k, v := range o.Headers {
 		if !otelHeaderName.MatchString(k) || strings.EqualFold(k, "Content-Type") || strings.EqualFold(k, "Content-Length") || strings.EqualFold(k, "Host") {
@@ -73,6 +80,9 @@ func OTelExport() (OTel, error) {
 	}
 	if v, ok := os.LookupEnv("MAGPIE_OTEL_ENDPOINT"); ok {
 		o.Endpoint = strings.TrimRight(strings.TrimSpace(v), "/")
+	}
+	if v, ok := os.LookupEnv("MAGPIE_OTEL_ENCODING"); ok {
+		o.Encoding = strings.ToLower(strings.TrimSpace(v))
 	}
 	if v, ok := os.LookupEnv("MAGPIE_OTEL_HEADERS"); ok {
 		o.Headers = map[string]string{}

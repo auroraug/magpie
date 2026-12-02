@@ -75,7 +75,7 @@ func TestOTelSettingsPreservesReadOnlyPermissions(t *testing.T) {
 
 func TestOTelSettingsAndOverrides(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "config"))
-	for _, k := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE", "MAGPIE_OTEL_SESSIONS"} {
+	for _, k := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_ENCODING", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE", "MAGPIE_OTEL_SESSIONS"} {
 		t.Setenv(k, "")
 	}
 	// Empty overrides are explicit; a malformed enabled value fails closed.
@@ -96,9 +96,10 @@ func TestOTelSettingsAndOverrides(t *testing.T) {
 	t.Setenv("MAGPIE_OTEL_BODIES", "true")
 	t.Setenv("MAGPIE_OTEL_BODIES_WHOLE", "true")
 	t.Setenv("MAGPIE_OTEL_SESSIONS", "true")
+	t.Setenv("MAGPIE_OTEL_ENCODING", "protobuf")
 	t.Setenv("MAGPIE_OTEL_HEADERS", "Authorization=Basic%20YWJjZA==,X-Tag=a%2Cb%2Bc")
 	o, err := OTelExport()
-	if err != nil || !o.Enabled || !o.Metrics || !o.Bodies || !o.BodiesWhole || !o.Sessions || o.Headers["Authorization"] != "Basic YWJjZA==" || o.Headers["X-Tag"] != "a,b+c" {
+	if err != nil || !o.Enabled || !o.Metrics || !o.Bodies || !o.BodiesWhole || !o.Sessions || o.Encoding != "protobuf" || o.Headers["Authorization"] != "Basic YWJjZA==" || o.Headers["X-Tag"] != "a,b+c" {
 		t.Fatalf("%+v %v", o, err)
 	}
 	if err := Save(Settings{OTel: OTel{Endpoint: "https://collector.test/", Headers: map[string]string{"Authorization": "Bearer test"}}}); err != nil {
@@ -115,6 +116,7 @@ func TestOTelSettingsAndOverrides(t *testing.T) {
 func TestOTelSettingsRejectInvalid(t *testing.T) {
 	for _, o := range []OTel{
 		{Enabled: true}, {Endpoint: "file:///tmp/data"}, {Endpoint: "https://user:secret@collector.test"}, {Endpoint: "http://collector.test?key=secret"}, {Endpoint: "http://collector.test#fragment"},
+		{Encoding: "grpc"}, {Encoding: "xml"},
 		{Headers: map[string]string{"bad name": "x"}}, {Headers: map[string]string{"Authorization": "Bearer test\r\nX-Other: injected"}}, {Headers: map[string]string{"Content-Type": "text/plain"}},
 	} {
 		if o.Check() == nil {

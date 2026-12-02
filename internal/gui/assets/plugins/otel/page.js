@@ -106,6 +106,8 @@ function renderOTel(s, keep) {
       } catch (e) { toast(e.message, true); }
     };
     row("otelHeadersRow", "OTLP headers", t("Comma-separated name=value pairs; percent-encode spaces and commas in values"), headers);
+    row("otelEncodingRow", "Payload format", t("JSON works with most collectors; use Protobuf for collectors such as Arize Phoenix that require application/x-protobuf"),
+      segs([["json", "JSON"], ["protobuf", "Protobuf"]], config.encoding || "json", (v) => save({ encoding: v === "json" ? "" : v })));
   }
   section("Export scope");
   row("otelMetricsRow", "Export metrics", t("Also send duration and token histograms. Leave off for a traces-only service such as Langfuse"),

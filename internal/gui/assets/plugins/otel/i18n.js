@@ -11,6 +11,8 @@ magpie.strings({
     "Public key": "公钥",
     "From your Langfuse project's Settings › API Keys. Traces go to {url}": "在 Langfuse 项目的 Settings › API Keys 里获取。链路数据发往 {url}",
     "Enter your Langfuse address, such as https://langfuse.example.com": "请填写 Langfuse 地址，比如 https://langfuse.example.com",
+    "Payload format": "OTLP 编码格式",
+    "JSON works with most collectors; use Protobuf for collectors such as Arize Phoenix that require application/x-protobuf": "大多数采集服务支持 JSON；如果使用 Arize Phoenix 等仅接受 application/x-protobuf 的服务，请切换为 Protobuf",
   },
   "zh-TW": {
     "Langfuse needs only its host and your project's keys; any other OTLP/HTTP collector takes its address and headers": "Langfuse 只需要位址和專案金鑰；其他 OTLP/HTTP 採集服務填位址和請求標頭",
@@ -22,6 +24,8 @@ magpie.strings({
     "Public key": "公鑰",
     "From your Langfuse project's Settings › API Keys. Traces go to {url}": "在 Langfuse 專案的 Settings › API Keys 取得。鏈路資料傳送到 {url}",
     "Enter your Langfuse address, such as https://langfuse.example.com": "請填寫 Langfuse 位址，例如 https://langfuse.example.com",
+    "Payload format": "OTLP 編碼格式",
+    "JSON works with most collectors; use Protobuf for collectors such as Arize Phoenix that require application/x-protobuf": "多數採集服務支援 JSON；若使用 Arize Phoenix 等僅接受 application/x-protobuf 的服務，請切換為 Protobuf",
   },
   ja: {
     "Langfuse needs only its host and your project's keys; any other OTLP/HTTP collector takes its address and headers": "Langfuse はホストとプロジェクトのキーだけで設定できます。ほかの OTLP/HTTP コレクターはアドレスとヘッダーを入力します",
@@ -33,6 +37,8 @@ magpie.strings({
     "Public key": "公開キー",
     "From your Langfuse project's Settings › API Keys. Traces go to {url}": "Langfuse プロジェクトの Settings › API Keys で取得します。トレースの送信先は {url} です",
     "Enter your Langfuse address, such as https://langfuse.example.com": "Langfuse のアドレスを入力してください（例: https://langfuse.example.com）",
+    "Payload format": "OTLP エンコーディング",
+    "JSON works with most collectors; use Protobuf for collectors such as Arize Phoenix that require application/x-protobuf": "多くのコレクターは JSON に対応しています。Arize Phoenix など application/x-protobuf が必要なコレクターには Protobuf を選んでください",
   },
   de: {
     "Langfuse needs only its host and your project's keys; any other OTLP/HTTP collector takes its address and headers": "Langfuse braucht nur seinen Host und die Schlüssel Ihres Projekts; jeder andere OTLP/HTTP-Collector bekommt Adresse und Header",
@@ -44,5 +50,7 @@ magpie.strings({
     "Public key": "Öffentlicher Schlüssel",
     "From your Langfuse project's Settings › API Keys. Traces go to {url}": "Aus Settings › API Keys Ihres Langfuse-Projekts. Traces gehen an {url}",
     "Enter your Langfuse address, such as https://langfuse.example.com": "Geben Sie Ihre Langfuse-Adresse ein, z. B. https://langfuse.example.com",
+    "Payload format": "OTLP-Kodierung",
+    "JSON works with most collectors; use Protobuf for collectors such as Arize Phoenix that require application/x-protobuf": "JSON funktioniert mit den meisten Collectors; verwenden Sie Protobuf für Collectors wie Arize Phoenix, die application/x-protobuf erfordern",
   },
 });

@@ -61,9 +61,9 @@ func gatewayKeyAttr(a []otelAttribute, r Record) []otelAttribute {
 	return append(a, otelString("magpie.gateway_key.name", r.CallerKeyName))
 }
 
-func otelEnvelope(signal string, data any) map[string]any {
+func otelEnvelopeWith(signal string, resource []otelAttribute, data any) map[string]any {
 	return map[string]any{"resource" + signal: []any{map[string]any{
-		"resource":       map[string]any{"attributes": otelResourceAttributes()},
+		"resource":       map[string]any{"attributes": resource},
 		"scope" + signal: []any{map[string]any{"scope": map[string]any{"name": "github.com/yetone/magpie"}, map[string]string{"Spans": "spans", "Metrics": "metrics"}[signal]: data}},
 	}}}
 }
@@ -78,7 +78,7 @@ type OTelSpan struct {
 }
 
 func (e *otelExporter) traces(items []otelItem) any {
-	spans := make([]any, 0, len(items))
+	spans := make([]otelWireSpan, 0, len(items))
 	priceOf := usage.Pricer()
 	for _, it := range items {
 		r, sp := it.record, it.span
@@ -128,20 +128,27 @@ func (e *otelExporter) traces(items []otelItem) any {
 		if op == "" {
 			op = "chat"
 		}
-		span := map[string]any{"traceId": hex.EncodeToString(traceID[:]), "spanId": hex.EncodeToString(spanID[:]),
-			"name": op + " " + r.Model, "kind": 3, "flags": 1,
-			"startTimeUnixNano": strconv.FormatInt(r.Time.UnixNano(), 10), "endTimeUnixNano": strconv.FormatInt(r.Time.Add(time.Duration(r.Millis)*time.Millisecond).UnixNano(), 10),
-			"attributes": a, "status": map[string]any{"code": status}}
+		span := otelWireSpan{
+			TraceID:       hex.EncodeToString(traceID[:]),
+			SpanID:        hex.EncodeToString(spanID[:]),
+			Name:          op + " " + r.Model,
+			Kind:          3,
+			Flags:         1,
+			StartUnixNano: uint64(r.Time.UnixNano()),
+			EndUnixNano:   uint64(r.Time.Add(time.Duration(r.Millis) * time.Millisecond).UnixNano()),
+			Attributes:    a,
+			StatusCode:    status,
+		}
 		if sp != nil {
-			span["traceId"], span["spanId"] = sp.TraceID, sp.SpanID
+			span.TraceID, span.SpanID = sp.TraceID, sp.SpanID
 			if !sp.End.IsZero() {
-				span["endTimeUnixNano"] = strconv.FormatInt(sp.End.UnixNano(), 10)
+				span.EndUnixNano = uint64(sp.End.UnixNano())
 			}
 			if sp.ParentID != "" {
-				span["parentSpanId"] = sp.ParentID
+				span.ParentSpanID = sp.ParentID
 			}
 			if sp.Root {
-				span["name"], span["kind"] = "gateway "+r.Model, 2
+				span.Name, span.Kind = "gateway "+r.Model, 2
 				a = []otelAttribute{otelString("magpie.agent", r.Agent), otelString("magpie.requested_model", r.Model), otelInt("http.response.status_code", int64(r.Status))}
 				a = gatewayKeyAttr(a, r)
 				if r.RouteID != 0 {
@@ -157,7 +164,7 @@ func (e *otelExporter) traces(items []otelItem) any {
 				a = append(a, otelString("langfuse.observation.type", "generation"))
 			}
 			if sp.Session {
-				span["name"], span["kind"] = sp.Name, 1
+				span.Name, span.Kind = sp.Name, 1
 				if sp.Type != "generation" {
 					a = []otelAttribute{otelString("magpie.agent", r.Agent)}
 					if r.Status >= 400 {
@@ -187,7 +194,7 @@ func (e *otelExporter) traces(items []otelItem) any {
 					}
 				}
 			}
-			span["attributes"] = a
+			span.Attributes = a
 		}
 		// Price only model calls, never their gateway/conversation parents or
 		// tools. Cache reads/writes belong to input cost; reasoning is already
@@ -205,19 +212,88 @@ func (e *otelExporter) traces(items []otelItem) any {
 				})
 				if err == nil {
 					a = append(a, otelString("langfuse.observation.cost_details", string(cost)))
-					span["attributes"] = a
+					span.Attributes = a
 				}
 			}
 		}
 		spans = append(spans, span)
 	}
-	return otelEnvelope("Spans", spans)
+	return otelTracesPayload{resource: otelResourceAttributes(), spans: spans}
+}
+
+type otelWireSpan struct {
+	TraceID       string
+	SpanID        string
+	ParentSpanID  string
+	Name          string
+	Kind          int
+	Flags         uint32
+	StartUnixNano uint64
+	EndUnixNano   uint64
+	Attributes    []otelAttribute
+	StatusCode    int
+}
+
+func (s otelWireSpan) toJSONMap() map[string]any {
+	m := map[string]any{
+		"traceId":           s.TraceID,
+		"spanId":            s.SpanID,
+		"name":              s.Name,
+		"kind":              s.Kind,
+		"flags":             s.Flags,
+		"startTimeUnixNano": strconv.FormatUint(s.StartUnixNano, 10),
+		"endTimeUnixNano":   strconv.FormatUint(s.EndUnixNano, 10),
+		"attributes":        s.Attributes,
+		"status":            map[string]any{"code": s.StatusCode},
+	}
+	if s.ParentSpanID != "" {
+		m["parentSpanId"] = s.ParentSpanID
+	}
+	return m
+}
+
+type otelTracesPayload struct {
+	resource []otelAttribute
+	spans    []otelWireSpan
+}
+
+func (p otelTracesPayload) MarshalJSON() ([]byte, error) {
+	spans := make([]any, len(p.spans))
+	for i, sp := range p.spans {
+		spans[i] = sp.toJSONMap()
+	}
+	return json.Marshal(otelEnvelopeWith("Spans", p.resource, spans))
+}
+
+type otelWireMetric struct {
+	Name   string
+	Unit   string
+	Points []*otelHistogram
+}
+
+type otelMetricsPayload struct {
+	resource []otelAttribute
+	metrics  []otelWireMetric
+}
+
+func (p otelMetricsPayload) MarshalJSON() ([]byte, error) {
+	out := make([]any, 0, len(p.metrics))
+	for _, m := range p.metrics {
+		out = append(out, map[string]any{
+			"name":      m.Name,
+			"unit":      m.Unit,
+			"histogram": map[string]any{"aggregationTemporality": 1, "dataPoints": m.Points},
+		})
+	}
+	return json.Marshal(otelEnvelopeWith("Metrics", p.resource, out))
 }
 
 type otelHistogram struct {
 	Attributes []otelAttribute `json:"attributes"`
 	Start      string          `json:"startTimeUnixNano"`
 	Time       string          `json:"timeUnixNano"`
+	StartNano  uint64          `json:"-"`
+	TimeNano   uint64          `json:"-"`
 	Count      uint64          `json:"count,string"`
 	Sum        float64         `json:"sum"`
 	Bounds     []float64       `json:"explicitBounds"`
@@ -251,7 +327,7 @@ func otelMetrics(records []Record, start, end time.Time) any {
 		key, _ := json.Marshal(attrs)
 		h := m.points[string(key)]
 		if h == nil {
-			h = &otelHistogram{Attributes: attrs, Start: strconv.FormatInt(start.UnixNano(), 10), Time: strconv.FormatInt(end.UnixNano(), 10), Bounds: m.bounds, Buckets: make([]uint64, len(m.bounds)+1)}
+			h = &otelHistogram{Attributes: attrs, Start: strconv.FormatInt(start.UnixNano(), 10), Time: strconv.FormatInt(end.UnixNano(), 10), StartNano: uint64(start.UnixNano()), TimeNano: uint64(end.UnixNano()), Bounds: m.bounds, Buckets: make([]uint64, len(m.bounds)+1)}
 			m.points[string(key)] = h
 		}
 		h.Count++
@@ -269,7 +345,7 @@ func otelMetrics(records []Record, start, end time.Time) any {
 			add(&metrics[1], append(append([]otelAttribute(nil), a...), otelString("gen_ai.token.type", token.kind)), float64(token.count))
 		}
 	}
-	out := make([]any, 0, len(metrics))
+	out := make([]otelWireMetric, 0, len(metrics))
 	for _, m := range metrics {
 		keys := make([]string, 0, len(m.points))
 		for key := range m.points {
@@ -280,9 +356,9 @@ func otelMetrics(records []Record, start, end time.Time) any {
 		for _, key := range keys {
 			points = append(points, m.points[key])
 		}
-		out = append(out, map[string]any{"name": m.name, "unit": m.unit, "histogram": map[string]any{"aggregationTemporality": 1, "dataPoints": points}})
+		out = append(out, otelWireMetric{Name: m.name, Unit: m.unit, Points: points})
 	}
-	return otelEnvelope("Metrics", out)
+	return otelMetricsPayload{resource: otelResourceAttributes(), metrics: out}
 }
 
 // otelReplyText is a streamed reply's text, put together from its events

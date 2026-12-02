@@ -4640,7 +4640,7 @@ For GitHub:
 ## OTLP export
 
 Settings → Observability can export gateway request metadata over OTLP/HTTP
-(JSON). Export is off by default. Set the collector's base URL and optional
+(JSON by default, or Protobuf). Export is off by default. Set the collector's base URL and optional
 headers, then enable **OTLP export**. **Export metrics** is separately off by
 default; enable it for a collector that accepts duration and token histograms.
 No restart is needed for saved settings. The export is the built-in plugin
@@ -4655,6 +4655,7 @@ MAGPIE_OTEL_ENABLED=true MAGPIE_OTEL_ENDPOINT=http://localhost:4318 magpie serve
 
 - `MAGPIE_OTEL_ENABLED`: `true` or `false`; an endpoint alone does not enable export.
 - `MAGPIE_OTEL_ENDPOINT`: an HTTP(S) base URL; `/v1/traces` and `/v1/metrics` are appended.
+- `MAGPIE_OTEL_ENCODING`: `json` (default) or `protobuf` (`application/x-protobuf`).
 - `MAGPIE_OTEL_HEADERS`: comma-separated `name=value` pairs, for example
   `Authorization=Bearer%20token`. Percent-encode spaces and commas in values.
 - `MAGPIE_OTEL_METRICS`: `true` or `false`, off by default.

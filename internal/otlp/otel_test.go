@@ -24,6 +24,7 @@ func otelConfig(t *testing.T, config settings.OTel) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "config"))
 	t.Setenv("MAGPIE_OTEL_ENABLED", "true")
 	t.Setenv("MAGPIE_OTEL_ENDPOINT", config.Endpoint)
+	t.Setenv("MAGPIE_OTEL_ENCODING", config.Encoding)
 	t.Setenv("MAGPIE_OTEL_HEADERS", "Authorization=Bearer%20collector-test")
 	t.Setenv("MAGPIE_OTEL_METRICS", "false")
 	// The shell's own resource variables never reach a test's export.
@@ -430,7 +431,7 @@ func TestOTelLangfuseSetup(t *testing.T) {
 	}))
 	defer collector.Close()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(t.TempDir(), "config"))
-	for _, k := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_SESSIONS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE"} {
+	for _, k := range []string{"MAGPIE_OTEL_ENABLED", "MAGPIE_OTEL_ENDPOINT", "MAGPIE_OTEL_ENCODING", "MAGPIE_OTEL_HEADERS", "MAGPIE_OTEL_METRICS", "MAGPIE_OTEL_SESSIONS", "MAGPIE_OTEL_BODIES", "MAGPIE_OTEL_BODIES_WHOLE"} {
 		t.Setenv(k, "")
 		os.Unsetenv(k)
 	}

@@ -324,8 +324,22 @@ func (e *otelExporter) flush(batch []otelItem) {
 	e.last = now
 }
 
+type otelProtoMarshaler interface {
+	marshalProto() []byte
+}
+
 func (e *otelExporter) send(config settings.OTel, signal string, payload any) {
-	b, _ := json.Marshal(payload)
+	var b []byte
+	contentType := "application/json"
+	if config.Encoding == "protobuf" {
+		if pm, ok := payload.(otelProtoMarshaler); ok {
+			b = pm.marshalProto()
+			contentType = "application/x-protobuf"
+		}
+	}
+	if b == nil {
+		b, _ = json.Marshal(payload)
+	}
 	base := strings.TrimRight(config.Endpoint, "/")
 	base = strings.TrimSuffix(strings.TrimSuffix(base, "/v1/traces"), "/v1/metrics")
 	endpoint := base + "/v1/" + signal
@@ -342,7 +356,7 @@ func (e *otelExporter) send(config settings.OTel, signal string, payload any) {
 		for k, v := range config.Headers {
 			req.Header.Set(k, v)
 		}
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 		if e.moved != nil && e.moved() {
 			e.client.CloseIdleConnections()
 		}
@@ -352,14 +366,20 @@ func (e *otelExporter) send(config settings.OTel, signal string, payload any) {
 			response, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))
 			res.Body.Close()
 			if res.StatusCode == http.StatusOK {
-				var result struct {
-					PartialSuccess struct {
-						RejectedSpans      json.Number `json:"rejectedSpans"`
-						RejectedDataPoints json.Number `json:"rejectedDataPoints"`
-					} `json:"partialSuccess"`
+				partiallyRejected := false
+				if contentType == "application/x-protobuf" || strings.HasPrefix(strings.ToLower(res.Header.Get("Content-Type")), "application/x-protobuf") {
+					partiallyRejected = otelProtoRejected(response) > 0
+				} else {
+					var result struct {
+						PartialSuccess struct {
+							RejectedSpans      json.Number `json:"rejectedSpans"`
+							RejectedDataPoints json.Number `json:"rejectedDataPoints"`
+						} `json:"partialSuccess"`
+					}
+					json.Unmarshal(response, &result)
+					partiallyRejected = result.PartialSuccess.RejectedSpans != "" && result.PartialSuccess.RejectedSpans != "0" || result.PartialSuccess.RejectedDataPoints != "" && result.PartialSuccess.RejectedDataPoints != "0"
 				}
-				json.Unmarshal(response, &result)
-				if result.PartialSuccess.RejectedSpans != "" && result.PartialSuccess.RejectedSpans != "0" || result.PartialSuccess.RejectedDataPoints != "" && result.PartialSuccess.RejectedDataPoints != "0" {
+				if partiallyRejected {
 					log.Printf("otel: %s export partially rejected", signal)
 				}
 				return
